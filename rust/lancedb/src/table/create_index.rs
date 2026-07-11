@@ -9,9 +9,9 @@
 //! on `NativeTable`.
 
 use arrow_schema::{DataType, Field};
-use lance::index::{DatasetIndexExt, PlaidIndexParams};
 use lance::index::vector::VectorIndexParams;
 use lance::index::vector::utils::infer_vector_dim;
+use lance::index::{DatasetIndexExt, PlaidIndexParams};
 use lance_index::IndexType;
 use lance_index::scalar::{BuiltinIndexType, ScalarIndexParams};
 use lance_index::vector::bq::RQBuildParams;
@@ -408,8 +408,7 @@ mod tests {
     use crate::index::Index;
     use crate::index::scalar::{BTreeIndexBuilder, BitmapIndexBuilder, FmIndexBuilder};
     use crate::index::vector::{
-        IvfHnswFlatIndexBuilder, IvfHnswPqIndexBuilder, IvfHnswSqIndexBuilder,
-        PlaidIndexBuilder,
+        IvfHnswFlatIndexBuilder, IvfHnswPqIndexBuilder, IvfHnswSqIndexBuilder, PlaidIndexBuilder,
     };
     use crate::query::{ExecutableQuery, QueryBase};
     use crate::table::optimize::{CompactionOptions, OptimizeAction};
@@ -557,14 +556,8 @@ mod tests {
             serde_json::from_str(index.index_details.as_deref().unwrap()).unwrap();
         assert_eq!(details["runtime_hints"]["lance.plaid"], "true");
         assert_eq!(details["runtime_hints"]["lance.plaid.nbits"], "4");
-        assert_eq!(
-            details["runtime_hints"]["lance.plaid.num_centroids"],
-            "2"
-        );
-        assert_eq!(
-            details["runtime_hints"]["lance.plaid.training_seed"],
-            "42"
-        );
+        assert_eq!(details["runtime_hints"]["lance.plaid.num_centroids"], "2");
+        assert_eq!(details["runtime_hints"]["lance.plaid.training_seed"], "42");
 
         let stats = table.index_stats(&index.name).await.unwrap().unwrap();
         assert_eq!(stats.index_type, crate::index::IndexType::Plaid);

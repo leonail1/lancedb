@@ -39,7 +39,6 @@ impl VectorIndex {
     }
 }
 
-
 /// Builder for a database-native PLAID multi-vector index.
 ///
 /// PLAID indexes a `List<FixedSizeList<Float32>>` column and evaluates a

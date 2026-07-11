@@ -4413,17 +4413,15 @@ mod tests {
 
     #[tokio::test]
     async fn test_create_plaid_index_is_native_only() {
-        let table = Table::new_with_handler("my_table", |request| {
-            match request.url().path() {
-                "/v1/table/my_table/describe/" => {
-                    let schema = Schema::new(vec![Field::new("mv", DataType::Int32, false)]);
-                    http::Response::builder()
-                        .status(200)
-                        .body(describe_response(&schema))
-                        .unwrap()
-                }
-                path => panic!("unexpected request path: {path}"),
+        let table = Table::new_with_handler("my_table", |request| match request.url().path() {
+            "/v1/table/my_table/describe/" => {
+                let schema = Schema::new(vec![Field::new("mv", DataType::Int32, false)]);
+                http::Response::builder()
+                    .status(200)
+                    .body(describe_response(&schema))
+                    .unwrap()
             }
+            path => panic!("unexpected request path: {path}"),
         });
 
         let error = table
