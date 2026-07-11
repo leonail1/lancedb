@@ -57,11 +57,7 @@ impl VectorIndex {
 /// table
 ///     .create_index(
 ///         &["embeddings"],
-///         Index::Plaid(
-///             PlaidIndexBuilder::default()
-///                 .num_centroids(4_096)
-///                 .nbits(2),
-///         ),
+///         Index::Plaid(PlaidIndexBuilder::default().nbits(2)),
 ///     )
 ///     .execute()
 ///     .await?;
@@ -79,7 +75,7 @@ pub struct PlaidIndexBuilder {
 impl Default for PlaidIndexBuilder {
     fn default() -> Self {
         Self {
-            num_centroids: 1_024,
+            num_centroids: 0,
             nbits: 2,
             max_iterations: 20,
             sample_rate: 256,
@@ -91,7 +87,8 @@ impl PlaidIndexBuilder {
     /// Set the number of coarse centroids.
     ///
     /// More centroids usually improve pruning and recall, at the cost of a
-    /// larger codebook and more training work. The default is 1,024.
+    /// larger codebook and more training work. Zero selects the NextPlaid
+    /// heuristic 2^floor(log2(16 * sqrt(total_tokens))), and is the default.
     pub fn num_centroids(mut self, num_centroids: usize) -> Self {
         self.num_centroids = num_centroids;
         self

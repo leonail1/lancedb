@@ -181,10 +181,11 @@ class Plaid:
 
     Parameters
     ----------
-    num_centroids : int, default 1024
+    num_centroids : int, default 0
         Number of coarse centroids used for token assignment and posting lists.
-        Larger codebooks can improve pruning and recall but require more
-        training work and storage.
+        Zero selects the NextPlaid heuristic
+        2^floor(log2(16 * sqrt(total_tokens))). Larger explicit codebooks can
+        improve pruning and recall but require more training work and storage.
     nbits : int, default 2
         Number of residual bits stored per vector dimension. PLAID format
         version 1 supports 2 and 4.
@@ -198,11 +199,11 @@ class Plaid:
     >>> from lancedb.index import Plaid
     >>> table.create_index(  # doctest: +SKIP
     ...     "embeddings",
-    ...     config=Plaid(num_centroids=4096, nbits=2),
+    ...     config=Plaid(nbits=2),  # automatic centroid count
     ... )
     """
 
-    num_centroids: int = 1024
+    num_centroids: int = 0
     nbits: int = 2
     max_iterations: int = 20
     sample_rate: int = 256

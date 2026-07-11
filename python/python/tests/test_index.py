@@ -366,6 +366,7 @@ async def test_create_vector_index(some_table: AsyncTable):
 
 @pytest.mark.asyncio
 async def test_create_plaid_index(db_async: AsyncConnection):
+    assert Plaid().num_centroids == 0
     schema = pa.schema(
         [
             pa.field("id", pa.int64()),
@@ -410,6 +411,12 @@ async def test_create_plaid_index(db_async: AsyncConnection):
     assert indices[0].columns == ["mv"]
     assert indices[0].index_details["runtime_hints"]["lance.plaid"] == "true"
     assert indices[0].index_details["runtime_hints"]["lance.plaid.nbits"] == "4"
+    assert (
+        indices[0].index_details["runtime_hints"]["lance.plaid.num_centroids"] == "2"
+    )
+    assert (
+        indices[0].index_details["runtime_hints"]["lance.plaid.training_seed"] == "42"
+    )
 
     stats = await table.index_stats(indices[0].name)
     assert stats.index_type == "PLAID"

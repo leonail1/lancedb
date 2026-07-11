@@ -37,6 +37,8 @@ def test_multivector():
     # multi-vector document column.
     tbl.create_index(
         "vector",
+        # The default uses the automatic NextPlaid heuristic. Pin 256 here
+        # to keep this executable documentation test lightweight.
         config=Plaid(num_centroids=256, nbits=2),
     )
 
@@ -75,6 +77,8 @@ async def test_multivector_async():
     # The async API accepts the same native PLAID configuration.
     await tbl.create_index(
         column="vector",
+        # The default uses the automatic NextPlaid heuristic. Pin 256 here
+        # to keep this executable documentation test lightweight.
         config=Plaid(num_centroids=256, nbits=2),
     )
 

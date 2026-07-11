@@ -536,6 +536,7 @@ mod tests {
             .execute()
             .await
             .unwrap();
+        assert_eq!(PlaidIndexBuilder::default().num_centroids, 0);
         let builder = PlaidIndexBuilder::default()
             .num_centroids(2)
             .nbits(4)
@@ -556,6 +557,14 @@ mod tests {
             serde_json::from_str(index.index_details.as_deref().unwrap()).unwrap();
         assert_eq!(details["runtime_hints"]["lance.plaid"], "true");
         assert_eq!(details["runtime_hints"]["lance.plaid.nbits"], "4");
+        assert_eq!(
+            details["runtime_hints"]["lance.plaid.num_centroids"],
+            "2"
+        );
+        assert_eq!(
+            details["runtime_hints"]["lance.plaid.training_seed"],
+            "42"
+        );
 
         let stats = table.index_stats(&index.name).await.unwrap().unwrap();
         assert_eq!(stats.index_type, crate::index::IndexType::Plaid);
