@@ -3430,7 +3430,6 @@ checksum = "42703706b716c37f96a77aea830392ad231f44c9e9a67872fa5548707e11b11c"
 [[package]]
 name = "fsst"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrow-array",
  "rand 0.9.4",
@@ -4781,7 +4780,6 @@ checksum = "e037a2e1d8d5fdbd49b16a4ea09d5d6401c1f29eca5ff29d03d3824dba16256a"
 [[package]]
 name = "lance"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arc-swap",
  "arrow",
@@ -4826,11 +4824,13 @@ dependencies = [
  "lance-io",
  "lance-linalg",
  "lance-namespace",
+ "lance-plaid",
  "lance-select",
  "lance-table",
  "lance-tokenizer",
  "log",
  "moka",
+ "ndarray",
  "object_store",
  "permutation",
  "pin-project",
@@ -4856,7 +4856,6 @@ dependencies = [
 [[package]]
 name = "lance-arrow"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrow-array",
  "arrow-buffer",
@@ -4878,7 +4877,6 @@ dependencies = [
 [[package]]
 name = "lance-arrow-scalar"
 version = "58.0.0"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrow-array",
  "arrow-buffer",
@@ -4892,7 +4890,6 @@ dependencies = [
 [[package]]
 name = "lance-arrow-stats"
 version = "58.0.0"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrow-array",
  "arrow-schema",
@@ -4902,7 +4899,6 @@ dependencies = [
 [[package]]
 name = "lance-bitpacking"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrayref",
  "crunchy",
@@ -4913,7 +4909,6 @@ dependencies = [
 [[package]]
 name = "lance-core"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrow-array",
  "arrow-buffer",
@@ -4952,7 +4947,6 @@ dependencies = [
 [[package]]
 name = "lance-datafusion"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrow",
  "arrow-array",
@@ -4983,7 +4977,6 @@ dependencies = [
 [[package]]
 name = "lance-datagen"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrow",
  "arrow-array",
@@ -5001,7 +4994,6 @@ dependencies = [
 [[package]]
 name = "lance-derive"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -5011,7 +5003,6 @@ dependencies = [
 [[package]]
 name = "lance-encoding"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrow-arith",
  "arrow-array",
@@ -5047,7 +5038,6 @@ dependencies = [
 [[package]]
 name = "lance-file"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrow-arith",
  "arrow-array",
@@ -5078,7 +5068,6 @@ dependencies = [
 [[package]]
 name = "lance-index"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arc-swap",
  "arrow",
@@ -5144,7 +5133,6 @@ dependencies = [
 [[package]]
 name = "lance-io"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrow",
  "arrow-arith",
@@ -5187,7 +5175,6 @@ dependencies = [
 [[package]]
 name = "lance-linalg"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrow-array",
  "arrow-buffer",
@@ -5204,7 +5191,6 @@ dependencies = [
 [[package]]
 name = "lance-namespace"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrow",
  "async-trait",
@@ -5217,7 +5203,6 @@ dependencies = [
 [[package]]
 name = "lance-namespace-impls"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrow",
  "arrow-ipc",
@@ -5270,9 +5255,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "lance-plaid"
+version = "9.0.0-beta.19"
+dependencies = [
+ "byteorder",
+ "ndarray",
+ "rayon",
+ "roaring",
+]
+
+[[package]]
 name = "lance-select"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrow-array",
  "arrow-buffer",
@@ -5288,7 +5282,6 @@ dependencies = [
 [[package]]
 name = "lance-table"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrow",
  "arrow-array",
@@ -5328,7 +5321,6 @@ dependencies = [
 [[package]]
 name = "lance-testing"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "arrow-array",
  "arrow-schema",
@@ -5342,7 +5334,6 @@ dependencies = [
 [[package]]
 name = "lance-tokenizer"
 version = "9.0.0-beta.19"
-source = "git+https://github.com/lance-format/lance.git?tag=v9.0.0-beta.19#8f0e6d3a7c53438275b134c0ac1afbc80600616e"
 dependencies = [
  "icu_segmenter",
  "jieba-rs",
