@@ -5481,6 +5481,7 @@ dependencies = [
  "pyo3-build-config",
  "serde",
  "serde_json",
+ "serial_test",
  "snafu 0.8.9",
  "tokio",
 ]

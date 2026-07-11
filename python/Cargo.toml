@@ -46,6 +46,9 @@ pyo3-build-config = { version = "0.28", features = [
     "abi3-py39",
 ] }
 
+[dev-dependencies]
+serial_test = "3"
+
 [features]
 default = ["remote", "lancedb/aws", "lancedb/gcs", "lancedb/azure", "lancedb/dynamodb", "lancedb/oss", "lancedb/huggingface", "lancedb/cos", "lancedb/goosefs", "lancedb/metrics-otel"]
 fp16kernels = ["lancedb/fp16kernels"]

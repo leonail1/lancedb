@@ -29,12 +29,34 @@ static RUNTIME: AtomicPtr<runtime::Runtime> = AtomicPtr::new(std::ptr::null_mut(
 static RUNTIME_INSTALLING: AtomicBool = AtomicBool::new(false);
 static ATFORK_INSTALLED: AtomicBool = AtomicBool::new(false);
 
+const MAX_BLOCKING_THREADS_ENV: &str = "LANCEDB_MAX_BLOCKING_THREADS";
+
+fn max_blocking_threads_from_env() -> Result<Option<usize>, String> {
+    match std::env::var(MAX_BLOCKING_THREADS_ENV) {
+        Ok(value) => match value.parse::<usize>() {
+            Ok(value) if value > 0 => Ok(Some(value)),
+            _ => Err(format!(
+                "{MAX_BLOCKING_THREADS_ENV} must be a positive integer, got {value:?}"
+            )),
+        },
+        Err(std::env::VarError::NotPresent) => Ok(None),
+        Err(std::env::VarError::NotUnicode(_)) => Err(format!(
+            "{MAX_BLOCKING_THREADS_ENV} must be a valid UTF-8 positive integer"
+        )),
+    }
+}
+
 fn create_runtime() -> runtime::Runtime {
-    runtime::Builder::new_multi_thread()
-        .enable_all()
-        .thread_name("lancedb-tokio-worker")
-        .build()
-        .expect("Failed to build tokio runtime")
+    let mut builder = runtime::Builder::new_multi_thread();
+    builder.enable_all().thread_name("lancedb-tokio-worker");
+
+    if let Some(max_blocking_threads) =
+        max_blocking_threads_from_env().unwrap_or_else(|message| panic!("{message}"))
+    {
+        builder.max_blocking_threads(max_blocking_threads);
+    }
+
+    builder.build().expect("Failed to build tokio runtime")
 }
 
 fn get_runtime() -> &'static runtime::Runtime {
@@ -148,4 +170,72 @@ where
     T: for<'py> IntoPyObject<'py> + Send + 'static,
 {
     pyo3_async_runtimes::generic::future_into_py::<LanceRuntime, _, T>(py, fut)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::OsString;
+
+    use serial_test::serial;
+
+    use super::{MAX_BLOCKING_THREADS_ENV, max_blocking_threads_from_env};
+
+    struct EnvGuard {
+        original: Option<OsString>,
+    }
+
+    impl EnvGuard {
+        fn set(value: Option<&str>) -> Self {
+            let original = std::env::var_os(MAX_BLOCKING_THREADS_ENV);
+            // SAFETY: These tests are serialized with the same named serial
+            // lock, and the original process-global value is restored on drop.
+            unsafe {
+                match value {
+                    Some(value) => std::env::set_var(MAX_BLOCKING_THREADS_ENV, value),
+                    None => std::env::remove_var(MAX_BLOCKING_THREADS_ENV),
+                }
+            }
+            Self { original }
+        }
+    }
+
+    impl Drop for EnvGuard {
+        fn drop(&mut self) {
+            // SAFETY: See EnvGuard::set. The serial guard is still held while
+            // this value is dropped.
+            unsafe {
+                match &self.original {
+                    Some(value) => std::env::set_var(MAX_BLOCKING_THREADS_ENV, value),
+                    None => std::env::remove_var(MAX_BLOCKING_THREADS_ENV),
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[serial(lancedb_max_blocking_threads_env)]
+    fn max_blocking_threads_is_unconfigured_when_env_is_absent() {
+        let _guard = EnvGuard::set(None);
+        assert_eq!(max_blocking_threads_from_env(), Ok(None));
+    }
+
+    #[test]
+    #[serial(lancedb_max_blocking_threads_env)]
+    fn max_blocking_threads_accepts_positive_integer() {
+        let _guard = EnvGuard::set(Some("56"));
+        assert_eq!(max_blocking_threads_from_env(), Ok(Some(56)));
+    }
+
+    #[test]
+    #[serial(lancedb_max_blocking_threads_env)]
+    fn max_blocking_threads_rejects_non_positive_or_malformed_values() {
+        for value in ["0", "-1", "", " 56", "not-a-number"] {
+            let _guard = EnvGuard::set(Some(value));
+            let error = max_blocking_threads_from_env().unwrap_err();
+            assert!(
+                error.contains("must be a positive integer"),
+                "unexpected error for {value:?}: {error}"
+            );
+        }
+    }
 }
