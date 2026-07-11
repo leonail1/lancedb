@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde_with::skip_serializing_none;
 use std::sync::Arc;
 use std::time::Duration;
-use vector::IvfFlatIndexBuilder;
+use vector::{IvfFlatIndexBuilder, PlaidIndexBuilder};
 
 use crate::index::vector::IvfRqIndexBuilder;
 use crate::{DistanceType, Error, Result, table::BaseTable};
@@ -56,6 +56,9 @@ pub enum Index {
 
     /// Full text search index using bm25.
     FTS(FtsIndexBuilder),
+
+    /// Database-native PLAID index for ColBERT-style multi-vector columns.
+    Plaid(PlaidIndexBuilder),
 
     /// IVF index
     IvfFlat(IvfFlatIndexBuilder),
@@ -291,6 +294,8 @@ impl IndexBuilder {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub enum IndexType {
     // Vector
+    #[serde(alias = "PLAID")]
+    Plaid,
     #[serde(alias = "IVF_FLAT")]
     IvfFlat,
     #[serde(alias = "IVF_SQ")]
@@ -322,6 +327,7 @@ pub enum IndexType {
 impl std::fmt::Display for IndexType {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match self {
+            Self::Plaid => write!(f, "PLAID"),
             Self::IvfFlat => write!(f, "IVF_FLAT"),
             Self::IvfSq => write!(f, "IVF_SQ"),
             Self::IvfPq => write!(f, "IVF_PQ"),
@@ -348,6 +354,7 @@ impl std::str::FromStr for IndexType {
             "LABEL_LIST" | "LABELLIST" => Ok(Self::LabelList),
             "FM" | "FMINDEX" => Ok(Self::Fm),
             "FTS" | "INVERTED" => Ok(Self::FTS),
+            "PLAID" => Ok(Self::Plaid),
             "IVF_FLAT" => Ok(Self::IvfFlat),
             "IVF_SQ" => Ok(Self::IvfSq),
             "IVF_PQ" => Ok(Self::IvfPq),

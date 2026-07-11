@@ -57,6 +57,7 @@ from .common import DATA, VEC, VECTOR_COLUMN_NAME
 from .embeddings import EmbeddingFunctionConfig, EmbeddingFunctionRegistry
 from .index import (
     BTree,
+    Plaid,
     IvfFlat,
     IvfPq,
     IvfSq,
@@ -193,6 +194,7 @@ if TYPE_CHECKING:
 
 # Type alias for index configuration objects
 IndexConfigType = Union[
+    Plaid,
     IvfFlat,
     IvfPq,
     IvfSq,
@@ -945,8 +947,8 @@ class Table(ABC):
             For legacy API: the distance metric ("l2", "cosine", "dot", "hamming").
         config : IndexConfigType, optional
             The index configuration object. If provided, uses the new unified API.
-            Can be one of: IvfFlat, IvfPq, IvfSq, IvfRq, HnswPq, HnswSq,
-            BTree, Bitmap, LabelList, Fm, FTS.
+            Can be one of: Plaid, IvfFlat, IvfPq, IvfSq, IvfRq, HnswPq,
+            HnswSq, BTree, Bitmap, LabelList, Fm, FTS.
         replace : bool, default True
             Whether to replace an existing index on this column.
         wait_timeout : timedelta, optional
@@ -2575,8 +2577,8 @@ class LanceTable(Table):
             For legacy API: the distance metric ("l2", "cosine", "dot", "hamming").
         config : IndexConfigType, optional
             The index configuration object. If provided, uses the new unified API.
-            Can be one of: IvfFlat, IvfPq, IvfSq, IvfRq, HnswPq, HnswSq,
-            BTree, Bitmap, LabelList, Fm, FTS.
+            Can be one of: Plaid, IvfFlat, IvfPq, IvfSq, IvfRq, HnswPq,
+            HnswSq, BTree, Bitmap, LabelList, Fm, FTS.
         replace : bool, default True
             Whether to replace an existing index on this column.
         wait_timeout : timedelta, optional
@@ -4611,6 +4613,7 @@ class AsyncTable:
         replace: Optional[bool] = None,
         config: Optional[
             Union[
+                Plaid,
                 IvfFlat,
                 IvfPq,
                 IvfRq,
@@ -4663,6 +4666,7 @@ class AsyncTable:
             if not isinstance(
                 config,
                 (
+                    Plaid,
                     IvfFlat,
                     IvfSq,
                     IvfPq,
@@ -4678,8 +4682,9 @@ class AsyncTable:
                 ),
             ):
                 raise TypeError(
-                    "config must be an instance of IvfSq, IvfPq, IvfRq, HnswPq, HnswSq,"
-                    " BTree, Bitmap, LabelList, Fm, or FTS, but got "
+                    "config must be an instance of Plaid, IvfFlat, IvfSq, IvfPq, IvfRq, "
+                    "HnswPq, HnswSq, HnswFlat, BTree, Bitmap, LabelList, Fm, or FTS, "
+                    "but got "
                     + str(type(config))
                 )
         try:

@@ -169,6 +169,46 @@ class FTS:
 
 
 @dataclass
+class Plaid:
+    """Describe a database-native PLAID multi-vector index.
+
+    PLAID is designed for ColBERT-style late-interaction retrieval. The indexed
+    column must have Arrow type list<fixed_size_list<float32>>: each table row
+    is one document and contains one vector per document token. A query may
+    contain multiple token vectors; PLAID evaluates their MaxSim score in one
+    database execution operator and refines the final candidates against the
+    original stored vectors.
+
+    Parameters
+    ----------
+    num_centroids : int, default 1024
+        Number of coarse centroids used for token assignment and posting lists.
+        Larger codebooks can improve pruning and recall but require more
+        training work and storage.
+    nbits : int, default 2
+        Number of residual bits stored per vector dimension. PLAID format
+        version 1 supports 2 and 4.
+    max_iterations : int, default 20
+        Maximum number of KMeans training iterations.
+    sample_rate : int, default 256
+        Number of sampled token vectors per requested centroid.
+
+    Examples
+    --------
+    >>> from lancedb.index import Plaid
+    >>> table.create_index(  # doctest: +SKIP
+    ...     "embeddings",
+    ...     config=Plaid(num_centroids=4096, nbits=2),
+    ... )
+    """
+
+    num_centroids: int = 1024
+    nbits: int = 2
+    max_iterations: int = 20
+    sample_rate: int = 256
+
+
+@dataclass
 class HnswPq:
     """Describe a HNSW-PQ index configuration.
 
@@ -828,6 +868,7 @@ class IvfRq:
 
 __all__ = [
     "BTree",
+    "Plaid",
     "IvfPq",
     "IvfHnswPq",
     "IvfHnswSq",

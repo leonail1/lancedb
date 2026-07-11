@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright The LanceDB Authors
 
 import shutil
-from lancedb.index import IvfPq
+from lancedb.index import Plaid
 import pytest
 
 # --8<-- [start:imports]
@@ -33,8 +33,12 @@ def test_multivector():
     ]
     tbl = db.create_table("my_table", data=data, schema=schema)
 
-    # only cosine similarity is supported for multi-vectors
-    tbl.create_index(metric="cosine")
+    # Build a database-native late-interaction index over the complete
+    # multi-vector document column.
+    tbl.create_index(
+        "vector",
+        config=Plaid(num_centroids=256, nbits=2),
+    )
 
     # query with single vector
     query = np.random.random(256).astype(np.float16)
@@ -68,8 +72,11 @@ async def test_multivector_async():
     ]
     tbl = await db.create_table("my_table", data=data, schema=schema)
 
-    # only cosine similarity is supported for multi-vectors
-    await tbl.create_index(column="vector", config=IvfPq(distance_type="cosine"))
+    # The async API accepts the same native PLAID configuration.
+    await tbl.create_index(
+        column="vector",
+        config=Plaid(num_centroids=256, nbits=2),
+    )
 
     # query with single vector
     query = np.random.random(256)

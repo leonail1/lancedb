@@ -6,6 +6,7 @@ import pyarrow as pa
 
 from .index import (
     BTree,
+    Plaid,
     IvfFlat,
     IvfPq,
     IvfSq,
@@ -212,6 +213,7 @@ class Table:
         self,
         column: str,
         index: Union[
+            Plaid,
             IvfFlat,
             IvfSq,
             IvfPq,

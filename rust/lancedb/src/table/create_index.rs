@@ -9,7 +9,7 @@
 //! on `NativeTable`.
 
 use arrow_schema::{DataType, Field};
-use lance::index::DatasetIndexExt;
+use lance::index::{DatasetIndexExt, PlaidIndexParams};
 use lance::index::vector::VectorIndexParams;
 use lance::index::vector::utils::infer_vector_dim;
 use lance_index::IndexType;
@@ -29,6 +29,18 @@ use crate::utils::{
 };
 
 use super::NativeTable;
+
+fn supported_plaid_data_type(data_type: &DataType) -> bool {
+    matches!(
+        data_type,
+        DataType::List(field)
+            if matches!(
+                field.data_type(),
+                DataType::FixedSizeList(item, dimension)
+                    if *dimension > 0 && item.data_type() == &DataType::Float32
+            )
+    )
+}
 
 impl NativeTable {
     pub async fn load_indices(&self) -> Result<Vec<VectorIndex>> {
@@ -196,6 +208,15 @@ impl NativeTable {
                 Self::validate_index_type(field, "FTS", supported_fts_data_type)?;
                 Ok(Box::new(fts_opts))
             }
+            Index::Plaid(index) => {
+                Self::validate_index_type(field, "PLAID", supported_plaid_data_type)?;
+                Ok(Box::new(PlaidIndexParams {
+                    num_centroids: index.num_centroids,
+                    nbits: index.nbits,
+                    max_iterations: index.max_iterations,
+                    sample_rate: index.sample_rate,
+                }))
+            }
             Index::IvfFlat(index) => {
                 Self::validate_index_type(field, "IVF Flat", supported_vector_data_type)?;
                 let ivf_params = Self::build_ivf_params(
@@ -352,6 +373,7 @@ impl NativeTable {
             Index::LabelList(_) => IndexType::LabelList,
             Index::Fm(_) => IndexType::Fm,
             Index::FTS(_) => IndexType::Inverted,
+            Index::Plaid(_) => IndexType::Vector,
             Index::IvfFlat(_)
             | Index::IvfSq(_)
             | Index::IvfPq(_)
@@ -368,7 +390,9 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use arrow_array::builder::{LargeListBuilder, ListBuilder, StringBuilder};
+    use arrow_array::builder::{
+        FixedSizeListBuilder, Float32Builder, LargeListBuilder, ListBuilder, StringBuilder,
+    };
     use arrow_array::record_batch;
     use arrow_array::{
         Array, ArrayRef, BinaryArray, BooleanArray, FixedSizeListArray, Float32Array, Int32Array,
@@ -385,6 +409,7 @@ mod tests {
     use crate::index::scalar::{BTreeIndexBuilder, BitmapIndexBuilder, FmIndexBuilder};
     use crate::index::vector::{
         IvfHnswFlatIndexBuilder, IvfHnswPqIndexBuilder, IvfHnswSqIndexBuilder,
+        PlaidIndexBuilder,
     };
     use crate::query::{ExecutableQuery, QueryBase};
     use crate::table::optimize::{CompactionOptions, OptimizeAction};
@@ -471,6 +496,86 @@ mod tests {
 
         table.drop_index(index_name).await.unwrap();
         assert_eq!(table.list_indices().await.unwrap().len(), 0);
+    }
+
+    #[tokio::test]
+    async fn test_create_plaid_index_and_describe_details() {
+        let token_builder = FixedSizeListBuilder::new(Float32Builder::new(), 4);
+        let mut document_builder = ListBuilder::new(token_builder);
+        let documents = [
+            [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]],
+            [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]],
+            [[1.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0]],
+            [[-1.0, 0.0, 0.0, 0.0], [0.0, -1.0, 0.0, 0.0]],
+        ];
+        for document in documents {
+            for token in document {
+                document_builder.values().values().append_slice(&token);
+                document_builder.values().append(true);
+            }
+            document_builder.append(true);
+        }
+        let flat = create_fixed_size_list(
+            Float32Array::from_iter_values((0..16).map(|value| value as f32)),
+            4,
+        )
+        .unwrap();
+        let batch = RecordBatch::try_from_iter([
+            ("mv", Arc::new(document_builder.finish()) as ArrayRef),
+            ("flat", Arc::new(flat) as ArrayRef),
+        ])
+        .unwrap();
+
+        let directory = tempdir().unwrap();
+        let connection = connect(directory.path().to_str().unwrap())
+            .execute()
+            .await
+            .unwrap();
+        let table = connection
+            .create_table("plaid", batch)
+            .execute()
+            .await
+            .unwrap();
+        let builder = PlaidIndexBuilder::default()
+            .num_centroids(2)
+            .nbits(4)
+            .max_iterations(3)
+            .sample_rate(4);
+        table
+            .create_index(&["mv"], Index::Plaid(builder))
+            .execute()
+            .await
+            .unwrap();
+
+        let indices = table.list_indices().await.unwrap();
+        assert_eq!(indices.len(), 1);
+        let index = &indices[0];
+        assert_eq!(index.index_type, crate::index::IndexType::Plaid);
+        assert_eq!(index.columns, vec!["mv".to_string()]);
+        let details: serde_json::Value =
+            serde_json::from_str(index.index_details.as_deref().unwrap()).unwrap();
+        assert_eq!(details["runtime_hints"]["lance.plaid"], "true");
+        assert_eq!(details["runtime_hints"]["lance.plaid.nbits"], "4");
+
+        let stats = table.index_stats(&index.name).await.unwrap().unwrap();
+        assert_eq!(stats.index_type, crate::index::IndexType::Plaid);
+        assert_eq!(stats.num_indexed_rows, 4);
+        assert_eq!(stats.num_unindexed_rows, 0);
+
+        let error = table
+            .create_index(
+                &["flat"],
+                Index::Plaid(PlaidIndexBuilder::default().num_centroids(2)),
+            )
+            .execute()
+            .await
+            .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("A PLAID index cannot be created on the field"),
+            "unexpected error: {error}"
+        );
     }
 
     #[tokio::test]

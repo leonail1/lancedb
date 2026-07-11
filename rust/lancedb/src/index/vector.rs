@@ -4,8 +4,8 @@
 //! Vector indices are approximate indices that are used to find rows similar to
 //! a query vector.  Vector indices speed up vector searches.
 //!
-//! Vector indices are only supported on fixed-size-list (tensor) columns of floating point
-//! values
+//! Standard vector indices operate on fixed-size-list columns. PLAID additionally
+//! supports multi-vector `List<FixedSizeList<Float32>>` document columns.
 use lance::table::format::{IndexMetadata, Manifest};
 use serde::Serialize;
 
@@ -36,6 +36,89 @@ impl VectorIndex {
             index_name: index.name.clone(),
             index_uuid: index.uuid.to_string(),
         }
+    }
+}
+
+
+/// Builder for a database-native PLAID multi-vector index.
+///
+/// PLAID indexes a `List<FixedSizeList<Float32>>` column and evaluates a
+/// ColBERT-style MaxSim score for the complete multi-vector query. Documents
+/// are represented by coarse centroid codes plus packed residuals and are
+/// refined against the original stored vectors before the final top-k.
+///
+/// # Examples
+///
+/// ```
+/// use lancedb::index::{Index, vector::PlaidIndexBuilder};
+///
+/// # use lancedb::Table;
+/// # async fn create_plaid_index(table: &Table) -> lancedb::Result<()> {
+/// table
+///     .create_index(
+///         &["embeddings"],
+///         Index::Plaid(
+///             PlaidIndexBuilder::default()
+///                 .num_centroids(4_096)
+///                 .nbits(2),
+///         ),
+///     )
+///     .execute()
+///     .await?;
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct PlaidIndexBuilder {
+    pub(crate) num_centroids: usize,
+    pub(crate) nbits: u8,
+    pub(crate) max_iterations: u32,
+    pub(crate) sample_rate: usize,
+}
+
+impl Default for PlaidIndexBuilder {
+    fn default() -> Self {
+        Self {
+            num_centroids: 1_024,
+            nbits: 2,
+            max_iterations: 20,
+            sample_rate: 256,
+        }
+    }
+}
+
+impl PlaidIndexBuilder {
+    /// Set the number of coarse centroids.
+    ///
+    /// More centroids usually improve pruning and recall, at the cost of a
+    /// larger codebook and more training work. The default is 1,024.
+    pub fn num_centroids(mut self, num_centroids: usize) -> Self {
+        self.num_centroids = num_centroids;
+        self
+    }
+
+    /// Set the number of residual bits stored per vector dimension.
+    ///
+    /// PLAID format version 1 supports 2 or 4 bits. The default is 2.
+    pub fn nbits(mut self, nbits: u8) -> Self {
+        self.nbits = nbits;
+        self
+    }
+
+    /// Set the maximum number of KMeans training iterations.
+    ///
+    /// The default is 20.
+    pub fn max_iterations(mut self, max_iterations: u32) -> Self {
+        self.max_iterations = max_iterations;
+        self
+    }
+
+    /// Set the number of sampled token vectors per requested centroid.
+    ///
+    /// The default is 256.
+    pub fn sample_rate(mut self, sample_rate: usize) -> Self {
+        self.sample_rate = sample_rate;
+        self
     }
 }
 

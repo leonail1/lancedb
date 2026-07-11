@@ -2160,6 +2160,11 @@ impl<S: HttpSend> BaseTable for RemoteTable<S> {
             Index::LabelList(p) => ("LABEL_LIST", Some(to_json(p)?)),
             Index::Fm(p) => ("FM", Some(to_json(p)?)),
             Index::FTS(p) => ("FTS", Some(to_json(p)?)),
+            Index::Plaid(_) => {
+                return Err(Error::NotSupported {
+                    message: "PLAID indices are only supported by native LanceDB tables".into(),
+                });
+            }
             Index::Auto => {
                 if supported_vector_data_type(field.data_type()) {
                     body[METRIC_TYPE_KEY] =
@@ -2833,7 +2838,7 @@ mod tests {
 
     use crate::index::vector::{
         IvfFlatIndexBuilder, IvfHnswFlatIndexBuilder, IvfHnswSqIndexBuilder, IvfRqIndexBuilder,
-        IvfSqIndexBuilder,
+        IvfSqIndexBuilder, PlaidIndexBuilder,
     };
     use crate::remote::JSON_CONTENT_TYPE;
     use crate::remote::db::DEFAULT_SERVER_VERSION;
@@ -4404,6 +4409,36 @@ mod tests {
 
             table.create_index(&["a"], index).execute().await.unwrap();
         }
+    }
+
+    #[tokio::test]
+    async fn test_create_plaid_index_is_native_only() {
+        let table = Table::new_with_handler("my_table", |request| {
+            match request.url().path() {
+                "/v1/table/my_table/describe/" => {
+                    let schema = Schema::new(vec![Field::new("mv", DataType::Int32, false)]);
+                    http::Response::builder()
+                        .status(200)
+                        .body(describe_response(&schema))
+                        .unwrap()
+                }
+                path => panic!("unexpected request path: {path}"),
+            }
+        });
+
+        let error = table
+            .create_index(&["mv"], Index::Plaid(PlaidIndexBuilder::default()))
+            .execute()
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                Error::NotSupported { message }
+                    if message.contains("only supported by native LanceDB tables")
+            ),
+            "unexpected error: {error}"
+        );
     }
 
     #[tokio::test]

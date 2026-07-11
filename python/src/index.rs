@@ -4,7 +4,7 @@
 use chrono::{DateTime, Utc};
 use lancedb::index::vector::{
     IvfFlatIndexBuilder, IvfHnswFlatIndexBuilder, IvfHnswPqIndexBuilder, IvfHnswSqIndexBuilder,
-    IvfPqIndexBuilder, IvfRqIndexBuilder, IvfSqIndexBuilder,
+    IvfPqIndexBuilder, IvfRqIndexBuilder, IvfSqIndexBuilder, PlaidIndexBuilder,
 };
 use lancedb::index::{
     Index as LanceDbIndex,
@@ -61,6 +61,15 @@ pub fn extract_index_params(source: &Option<Bound<'_, PyAny>>) -> PyResult<Lance
                     .ngram_max_length(params.ngram_max_length)
                     .ngram_prefix_only(params.prefix_only);
                 Ok(LanceDbIndex::FTS(inner_opts))
+            }
+            "Plaid" => {
+                let params = source.extract::<PlaidParams>()?;
+                let builder = PlaidIndexBuilder::default()
+                    .num_centroids(params.num_centroids)
+                    .nbits(params.nbits)
+                    .max_iterations(params.max_iterations)
+                    .sample_rate(params.sample_rate);
+                Ok(LanceDbIndex::Plaid(builder))
             }
             "IvfFlat" => {
                 let params = source.extract::<IvfFlatParams>()?;
@@ -185,7 +194,7 @@ pub fn extract_index_params(source: &Option<Bound<'_, PyAny>>) -> PyResult<Lance
                 Ok(LanceDbIndex::IvfHnswFlat(hnsw_flat_builder))
             }
             not_supported => Err(PyValueError::new_err(format!(
-                "Invalid index type '{}'.  Must be one of BTree, Bitmap, LabelList, Fm, FTS, IvfPq, IvfSq, IvfHnswPq, IvfHnswSq, or IvfHnswFlat",
+                "Invalid index type '{}'. Must be one of BTree, Bitmap, LabelList, Fm, FTS, Plaid, IvfFlat, IvfPq, IvfSq, IvfRq, HnswPq, HnswSq, or HnswFlat",
                 not_supported
             ))),
         }
@@ -207,6 +216,14 @@ struct FtsParams {
     ngram_min_length: u32,
     ngram_max_length: u32,
     prefix_only: bool,
+}
+
+#[derive(FromPyObject)]
+struct PlaidParams {
+    num_centroids: usize,
+    nbits: u8,
+    max_iterations: u32,
+    sample_rate: usize,
 }
 
 #[derive(FromPyObject)]

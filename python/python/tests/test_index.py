@@ -11,6 +11,7 @@ import pytest_asyncio
 from lancedb import AsyncConnection, AsyncTable, connect_async
 from lancedb.index import (
     BTree,
+    Plaid,
     IvfFlat,
     IvfPq,
     IvfSq,
@@ -361,6 +362,59 @@ async def test_create_vector_index(some_table: AsyncTable):
     assert stats.num_indexed_rows == await some_table.count_rows()
     assert stats.num_unindexed_rows == 0
     assert stats.num_indices == 1
+
+
+@pytest.mark.asyncio
+async def test_create_plaid_index(db_async: AsyncConnection):
+    schema = pa.schema(
+        [
+            pa.field("id", pa.int64()),
+            pa.field("mv", pa.list_(pa.list_(pa.float32(), 4))),
+        ]
+    )
+    data = pa.Table.from_pylist(
+        [
+            {
+                "id": 0,
+                "mv": [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]],
+            },
+            {
+                "id": 1,
+                "mv": [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]],
+            },
+            {
+                "id": 2,
+                "mv": [[1.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0]],
+            },
+            {
+                "id": 3,
+                "mv": [[-1.0, 0.0, 0.0, 0.0], [0.0, -1.0, 0.0, 0.0]],
+            },
+        ],
+        schema=schema,
+    )
+    table = await db_async.create_table("plaid_table", data)
+    await table.create_index(
+        "mv",
+        config=Plaid(
+            num_centroids=2,
+            nbits=4,
+            max_iterations=3,
+            sample_rate=4,
+        ),
+    )
+
+    indices = await table.list_indices()
+    assert len(indices) == 1
+    assert indices[0].index_type == "Plaid"
+    assert indices[0].columns == ["mv"]
+    assert indices[0].index_details["runtime_hints"]["lance.plaid"] == "true"
+    assert indices[0].index_details["runtime_hints"]["lance.plaid.nbits"] == "4"
+
+    stats = await table.index_stats(indices[0].name)
+    assert stats.index_type == "PLAID"
+    assert stats.num_indexed_rows == 4
+    assert stats.num_unindexed_rows == 0
 
 
 @pytest.mark.asyncio

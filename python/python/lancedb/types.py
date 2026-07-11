@@ -42,6 +42,7 @@ VectorIndexType = Literal[
 ]
 ScalarIndexType = Literal["BTREE", "BITMAP", "LABEL_LIST"]
 IndexType = Literal[
+    "PLAID",
     "IVF_PQ",
     "IVF_HNSW_PQ",
     "IVF_HNSW_SQ",

@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 import lancedb
 from lancedb.dependencies import _PANDAS_AVAILABLE
-from lancedb.index import BTree, FTS, HnswFlat, HnswPq, HnswSq, IvfPq
+from lancedb.index import BTree, FTS, HnswFlat, HnswPq, HnswSq, IvfPq, Plaid
 import numpy as np
 import polars as pl
 import pyarrow as pa
@@ -1553,6 +1553,18 @@ def test_create_index_new_api(mock_create_index, mem_db: DBConnection):
         config=IvfPq(distance_type="l2"),
         wait_timeout=None,
         name=None,
+        train=True,
+    )
+
+    # Database-native multi-vector index via the same API
+    plaid = Plaid(num_centroids=256, nbits=4)
+    table.create_index("vector", config=plaid, name="plaid_idx")
+    mock_create_index.assert_called_with(
+        "vector",
+        replace=True,
+        config=plaid,
+        wait_timeout=None,
+        name="plaid_idx",
         train=True,
     )
 
