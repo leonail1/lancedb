@@ -570,6 +570,34 @@ def test_query_builder(table):
     assert all(np.array(rs[0]["vector"]) == [1, 2])
 
 
+def test_search_only_loads_schema_for_vector_column_inference(table):
+    schema = table.schema
+
+    with mock.patch.object(
+        LanceTable,
+        "schema",
+        new_callable=mock.PropertyMock,
+        return_value=schema,
+    ) as schema_mock:
+        explicit = table.search([0, 0], vector_column_name="vector")
+
+    assert isinstance(explicit, LanceVectorQueryBuilder)
+    assert explicit._vector_column == "vector"
+    assert schema_mock.call_count == 0
+
+    with mock.patch.object(
+        LanceTable,
+        "schema",
+        new_callable=mock.PropertyMock,
+        return_value=schema,
+    ) as schema_mock:
+        inferred = table.search([0, 0])
+
+    assert isinstance(inferred, LanceVectorQueryBuilder)
+    assert inferred._vector_column == "vector"
+    assert schema_mock.call_count == 1
+
+
 def test_with_row_id(table: lancedb.table.Table):
     rs = table.search().with_row_id(True).to_arrow()
     assert "_rowid" in rs.column_names
@@ -586,6 +614,60 @@ def test_blob_v2_query_omits_auto_row_id(tmp_db):
 
     assert "_rowid" not in rs.column_names
     assert rs["id"].to_pylist() == [1, 2]
+
+
+def test_vector_to_arrow_reuses_blob_schema_context(tmp_db):
+    table = _create_blob_v2_query_table(tmp_db, "test_blob_context_once")
+    schema = table.schema
+    query = (
+        table.search([0.0, 0.0], vector_column_name="vector")
+        .select({"id": col("id"), "payload": col("blob")})
+        .limit(4)
+    )
+
+    with mock.patch.object(
+        LanceTable,
+        "schema",
+        new_callable=mock.PropertyMock,
+        return_value=schema,
+    ) as schema_mock:
+        hits = query.to_arrow()
+
+    assert schema_mock.call_count == 1
+    assert "_rowid" not in hits.column_names
+    assert hits["id"].to_pylist() == [1, 2, 3, 4]
+    assert "_lance_row_id" in hits.schema.field("payload").type.names
+    blobs = table.fetch_blobs("blob", hits)
+    assert blobs.to_pylist() == [b"one", b"two", b"three", b"four"]
+
+
+def test_vector_to_arrow_does_not_cache_blob_context_after_error(tmp_db):
+    table = _create_blob_v2_query_table(tmp_db, "test_blob_context_per_call")
+    schema = table.schema
+    schema_without_blob = schema.remove(schema.get_field_index("blob"))
+    query = (
+        table.search([0.0, 0.0], vector_column_name="vector")
+        .select({"id": col("id"), "payload": col("blob")})
+        .limit(4)
+    )
+
+    with mock.patch.object(
+        LanceTable,
+        "schema",
+        new_callable=mock.PropertyMock,
+        side_effect=[RuntimeError("schema unavailable"), schema_without_blob, schema],
+    ) as schema_mock:
+        with pytest.raises(RuntimeError, match="schema unavailable"):
+            query.to_arrow()
+        unmarked = query.to_arrow()
+        marked = query.to_arrow()
+
+    assert schema_mock.call_count == 3
+    assert "_lance_row_id" not in unmarked.schema.field("payload").type.names
+    assert "_lance_row_id" in marked.schema.field("payload").type.names
+    assert unmarked.select(["id", "_distance"]).equals(
+        marked.select(["id", "_distance"])
+    )
 
 
 def test_where_repeated_combines_with_and(table: lancedb.table.Table):
@@ -886,6 +968,35 @@ def test_query_builder_batches(table):
     rs_list = rs_list[0].to_pandas()
     assert rs_list["id"][0] == 1
     assert rs_list["id"][1] == 2
+
+
+def test_vector_to_batches_materializes_query_once_and_preserves_order(table):
+    class CountingVector(np.ndarray):
+        def __new__(cls, values):
+            result = np.asarray(values, dtype=np.float32).view(cls)
+            result.tolist_calls = 0
+            return result
+
+        def tolist(self):
+            self.tolist_calls += 1
+            return np.ndarray.tolist(self)
+
+    vector = CountingVector([0.0, 0.0])
+    query = (
+        LanceVectorQueryBuilder(table, vector, "vector")
+        .limit(2)
+        .select(["id", "vector"])
+    )
+
+    with mock.patch.object(
+        query, "to_query_object", wraps=query.to_query_object
+    ) as conversion:
+        batches = list(query.to_batches(1))
+
+    assert conversion.call_count == 1
+    assert vector.tolist_calls == 1
+    assert len(batches) == 2
+    assert [batch["id"][0].as_py() for batch in batches] == [1, 2]
 
 
 def test_dynamic_projection(table):

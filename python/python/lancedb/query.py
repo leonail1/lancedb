@@ -14,6 +14,7 @@ from typing import (
     Dict,
     List,
     Literal,
+    NamedTuple,
     Optional,
     Protocol,
     Tuple,
@@ -105,6 +106,14 @@ def _unsupported_blob_pandas_error(reason: str) -> RuntimeError:
         f"to_pandas(), but {reason}. Use a plain scan query or remove blob "
         "columns from the projection."
     )
+
+
+class _BlobAutoRowIdContext(NamedTuple):
+    enabled: bool
+    projection_paths: tuple[str, ...]
+
+
+_NO_BLOB_AUTO_ROW_ID = _BlobAutoRowIdContext(False, ())
 
 
 def _query_is_plain_scan(query: Query) -> bool:
@@ -1266,37 +1275,58 @@ class LanceQueryBuilder(ABC):
     def _user_requested_row_id(self) -> bool:
         return self._with_row_id is True
 
-    def _blob_auto_row_id_enabled(self) -> bool:
-        if not supports_blob_auto_row_id(self._table):
-            return False
-        return blob_auto_row_id_for_scan(
+    def _blob_auto_row_id_context(self) -> _BlobAutoRowIdContext:
+        if self._with_row_id is not None or not supports_blob_auto_row_id(self._table):
+            return _NO_BLOB_AUTO_ROW_ID
+
+        schema = self._table.schema
+        enabled = blob_auto_row_id_for_scan(
             self._table,
-            self._table.schema,
+            schema,
             self._columns,
             with_row_id=self._with_row_id,
         )
+        if not enabled:
+            return _NO_BLOB_AUTO_ROW_ID
+        return _BlobAutoRowIdContext(
+            True,
+            tuple(blob_v2_projection_sources(schema, self._columns).keys()),
+        )
 
-    def _scan_needs_row_id(self) -> bool:
-        return self._user_requested_row_id() or self._blob_auto_row_id_enabled()
+    def _blob_auto_row_id_enabled(self) -> bool:
+        return self._blob_auto_row_id_context().enabled
 
-    def _query_for_scan(self) -> Query:
-        query = self.to_query_object()
-        if self._scan_needs_row_id():
+    def _scan_needs_row_id(
+        self, blob_context: Optional[_BlobAutoRowIdContext] = None
+    ) -> bool:
+        if blob_context is None:
+            blob_context = self._blob_auto_row_id_context()
+        return self._user_requested_row_id() or blob_context.enabled
+
+    def _prepare_query_for_scan(
+        self,
+        query: Query,
+        blob_context: Optional[_BlobAutoRowIdContext] = None,
+    ) -> Query:
+        if self._scan_needs_row_id(blob_context):
             query.with_row_id = True
         return query
 
-    def _finalize_blob_query_table(self, tbl: pa.Table) -> pa.Table:
-        blob_auto_row_id = self._blob_auto_row_id_enabled()
-        blob_paths = (
-            blob_v2_projection_sources(self._table.schema, self._columns).keys()
-            if blob_auto_row_id
-            else ()
-        )
+    def _query_for_scan(self) -> Query:
+        return self._prepare_query_for_scan(self.to_query_object())
+
+    def _finalize_blob_query_table(
+        self,
+        tbl: pa.Table,
+        blob_context: Optional[_BlobAutoRowIdContext] = None,
+    ) -> pa.Table:
+        if blob_context is None:
+            blob_context = self._blob_auto_row_id_context()
         return finalize_blob_query_table(
             tbl,
             user_requested_row_id=self._user_requested_row_id(),
-            blob_auto_row_id=blob_auto_row_id,
-            blob_paths=blob_paths,
+            blob_auto_row_id=blob_context.enabled,
+            blob_paths=blob_context.projection_paths,
         )
 
     def with_row_address(self, with_row_address: bool = True) -> Self:
@@ -1745,9 +1775,8 @@ class LanceVectorQueryBuilder(LanceQueryBuilder):
             The maximum time to wait for the query to complete.
             If None, wait indefinitely.
         """
-        return self._finalize_blob_query_table(
-            self.to_batches(timeout=timeout).read_all()
-        )
+        result_set, blob_context = self._to_batches_and_blob_context(timeout=timeout)
+        return self._finalize_blob_query_table(result_set.read_all(), blob_context)
 
     def to_query_object(self) -> Query:
         """
@@ -1782,6 +1811,27 @@ class LanceVectorQueryBuilder(LanceQueryBuilder):
             order_by=self._order_by,
         )
 
+    def _to_batches_and_blob_context(
+        self,
+        batch_size: Optional[int] = None,
+        *,
+        timeout: Optional[timedelta] = None,
+    ) -> Tuple[pa.RecordBatchReader, _BlobAutoRowIdContext]:
+        query = self.to_query_object()
+        blob_context = self._blob_auto_row_id_context()
+        query = self._prepare_query_for_scan(query, blob_context)
+        result_set = self._table._execute_query(
+            query, batch_size=batch_size, timeout=timeout
+        )
+        if self._reranker is not None:
+            rs_table = result_set.read_all()
+            result_set = self._reranker.rerank_vector(self._str_query, rs_table)
+            check_reranker_result(result_set)
+            result_set = pa.RecordBatchReader.from_batches(
+                result_set.schema, result_set.to_batches()
+            )
+        return result_set, blob_context
+
     def to_batches(
         self,
         /,
@@ -1804,22 +1854,9 @@ class LanceVectorQueryBuilder(LanceQueryBuilder):
         -------
         pa.RecordBatchReader
         """
-        vector = self._query if isinstance(self._query, list) else self._query.tolist()
-        if isinstance(vector[0], np.ndarray):
-            vector = [v.tolist() for v in vector]
-        query = self._query_for_scan()
-        result_set = self._table._execute_query(
-            query, batch_size=batch_size, timeout=timeout
+        result_set, _ = self._to_batches_and_blob_context(
+            batch_size=batch_size, timeout=timeout
         )
-        if self._reranker is not None:
-            rs_table = result_set.read_all()
-            result_set = self._reranker.rerank_vector(self._str_query, rs_table)
-            check_reranker_result(result_set)
-            # convert result_set back to RecordBatchReader
-            result_set = pa.RecordBatchReader.from_batches(
-                result_set.schema, result_set.to_batches()
-            )
-
         return result_set
 
     def where(

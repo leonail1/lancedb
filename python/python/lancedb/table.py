@@ -3374,12 +3374,13 @@ class LanceTable(Table):
         """
         if isinstance(query, FullTextQuery):
             query_type = "fts"
-        vector_column_name = infer_vector_column_name(
-            schema=self.schema,
-            query_type=query_type,
-            query=query,
-            vector_column_name=vector_column_name,
-        )
+        if vector_column_name is None:
+            vector_column_name = infer_vector_column_name(
+                schema=self.schema,
+                query_type=query_type,
+                query=query,
+                vector_column_name=None,
+            )
 
         return LanceQueryBuilder.create(
             self,
